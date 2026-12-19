@@ -1,15 +1,54 @@
-# Когда добавите Postgres, задайте DB_* в .env (см. README, раздел «PostgreSQL в Docker»).
+# Полный стек: PostgreSQL + Django REST Framework + React (nginx).
+# Запуск:  copy .env.example .env   затем   docker compose up -d --build
+# Сайт:    http://localhost  (на VM: http://<VM_IP>)
+#
+# ВАЖНО: путь ../FrontendAzure работает, пока папки лежат рядом.
+# Если сделаете один репозиторий (backend/ и frontend/), замените
+#   build: .                -> build: ./backend
+#   context: ../FrontendAzure -> context: ./frontend
 services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-products}
+      POSTGRES_USER: ${DB_USER:-products}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-products}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-products} -d ${DB_NAME:-products}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: .
-    ports:
-      - "8000:8000"
+    restart: unless-stopped
     env_file:
       - .env
     environment:
-      SQLITE_PATH: /data/db.sqlite3
-    volumes:
-      - sqlite_data:/data
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # только localhost — для отладки; наружу (в интернет) порт не открыт
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: ../FrontendAzure
+      args:
+        VITE_API_URL: /api
+        VITE_USE_MOCK: "false"
+        VITE_PAGE_SIZE: "6"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
 
 volumes:
-  sqlite_data:
+  pgdata:
