@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # Разворачивает весь стек (PostgreSQL + DRF + React/nginx) на Ubuntu VM в Azure.
 #
-# Использование (на VM):
-#   bash setup-vm.sh <URL_репозитория_backend> <URL_репозитория_frontend> [публичный_IP]
+# Вариант А (без GitHub): папки backendAz1 и FrontendAzure уже скопированы в ~/app
+#   bash ~/app/backendAz1/setup-vm.sh
 #
-# Пример:
-#   bash setup-vm.sh https://github.com/USER/backendAz1.git https://github.com/USER/FrontendAzure.git
+# Вариант Б (из git):
+#   bash setup-vm.sh <URL_backend> <URL_frontend>
 #
-# Скрипт можно запускать повторно: он обновит код (git pull) и пересоберёт контейнеры.
-# Существующий .env и данные БД не трогаются.
+# Публичный IP определяется сам; при необходимости:  PUBLIC_IP=1.2.3.4 bash setup-vm.sh
+#
+# Скрипт можно запускать повторно: пересоберёт контейнеры, не трогая .env и данные БД.
 set -euo pipefail
 
-BACKEND_URL="${1:?Укажите URL репозитория backend}"
-FRONTEND_URL="${2:?Укажите URL репозитория frontend}"
-PUBLIC_IP="${3:-}"
+BACKEND_URL="${1:-}"
+FRONTEND_URL="${2:-}"
+PUBLIC_IP="${PUBLIC_IP:-${3:-}}"
 
 APP_DIR="$HOME/app"
 # Имена папок важны: docker-compose.yml бэкенда ссылается на ../FrontendAzure
@@ -30,8 +31,22 @@ if docker info >/dev/null 2>&1; then DOCKER="docker"; else DOCKER="sudo docker";
 
 echo "==> 2/5 Код"
 mkdir -p "$APP_DIR"
-if [ -d "$BACKEND_DIR/.git" ]; then git -C "$BACKEND_DIR" pull --ff-only; else git clone "$BACKEND_URL" "$BACKEND_DIR"; fi
-if [ -d "$FRONTEND_DIR/.git" ]; then git -C "$FRONTEND_DIR" pull --ff-only; else git clone "$FRONTEND_URL" "$FRONTEND_DIR"; fi
+get_code() { # $1 = папка, $2 = git URL (может быть пустым)
+  if [ -d "$1" ]; then
+    if [ -n "$2" ] && [ -d "$1/.git" ]; then
+      git -C "$1" pull --ff-only
+    else
+      echo "    $1 — использую файлы, которые уже на VM"
+    fi
+  elif [ -n "$2" ]; then
+    git clone "$2" "$1"
+  else
+    echo "Нет папки $1 и не задан git URL. Скопируйте проект на VM или передайте URL." >&2
+    exit 1
+  fi
+}
+get_code "$BACKEND_DIR" "$BACKEND_URL"
+get_code "$FRONTEND_DIR" "$FRONTEND_URL"
 
 echo "==> 3/5 Публичный IP"
 if [ -z "$PUBLIC_IP" ]; then
@@ -43,7 +58,7 @@ if [ -z "$PUBLIC_IP" ]; then
   PUBLIC_IP="$(curl -s -m 5 https://ifconfig.me || true)"
 fi
 if [ -z "$PUBLIC_IP" ]; then
-  echo "Не удалось определить публичный IP. Передайте его третьим аргументом." >&2
+  echo "Не удалось определить публичный IP. Запустите так: PUBLIC_IP=1.2.3.4 bash setup-vm.sh" >&2
   exit 1
 fi
 echo "    IP: $PUBLIC_IP"
