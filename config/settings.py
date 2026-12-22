@@ -13,8 +13,14 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Читаем backendAz1/.env при локальном запуске (runserver).
+# Уже заданные переменные окружения (например, из docker compose) не перезаписываются.
+load_dotenv(BASE_DIR / ".env")
 
 
 # Quick-start development settings - unsuitable for production
@@ -42,6 +48,7 @@ INSTALLED_APPS = [
     'django_filters',
     'corsheaders',
     'products',
+    'uploads',
 ]
 
 MIDDLEWARE = [
@@ -153,3 +160,13 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
 ).split(",")
+
+# API открыт (AllowAny), фронтенд без логина: отключаем SessionAuthentication,
+# иначе после входа в /admin/ запросы POST/PUT/DELETE требуют CSRF-токен.
+REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = []
+
+# --- Azure Blob Storage (загрузка файлов, POST /api/files/) ---
+AZURE_STORAGE_CONNECTION_STRING = os.environ.get("AZURE_STORAGE_CONNECTION_STRING", "")
+# имя контейнера: 3–63 символа, строчные буквы, цифры и дефисы
+AZURE_STORAGE_CONTAINER = os.environ.get("AZURE_STORAGE_CONTAINER", "uploads")
+MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "25"))

@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from .models import Product
 
+IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp", ".svg")
+
 
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
@@ -11,6 +13,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "name",
             "sku",
             "description",
+            "image",
             "category",
             "price",
             "stock",
@@ -39,6 +42,12 @@ class ProductSerializer(serializers.ModelSerializer):
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError("Товар с таким артикулом уже существует.")
+        return value
+
+    def validate_image(self, value):
+        value = value.strip()
+        if value and not value.lower().endswith(IMAGE_EXTENSIONS):
+            raise serializers.ValidationError("Выберите файл изображения.")
         return value
 
     def validate_price(self, value):

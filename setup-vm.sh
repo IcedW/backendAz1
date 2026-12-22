@@ -75,6 +75,10 @@ SEED_PRODUCTS=1
 DB_NAME=products
 DB_USER=products
 DB_PASSWORD=$(openssl rand -hex 16)
+# Впишите строку подключения и перезапустите скрипт
+AZURE_STORAGE_CONNECTION_STRING=
+AZURE_STORAGE_CONTAINER=uploads
+MAX_UPLOAD_MB=25
 EOF
   chmod 600 .env
   echo "    .env создан (секреты сгенерированы)"

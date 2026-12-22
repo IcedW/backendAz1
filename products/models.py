@@ -12,6 +12,8 @@ class Product(models.Model):
     name = models.CharField(max_length=255)
     sku = models.CharField(max_length=64, unique=True)
     description = models.TextField(blank=True, default="")
+    # имя blob-а загруженной картинки в Azure Storage (пусто — без картинки)
+    image = models.CharField(max_length=255, blank=True, default="")
     category = models.CharField(max_length=32, choices=Category.choices)
     price = models.DecimalField(max_digits=12, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
